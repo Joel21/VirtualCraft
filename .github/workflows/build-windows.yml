@@ -1,0 +1,46 @@
+name: Compilar VirtualCraft (Windows + Guest Additions)
+
+on:
+  # Permite lanzarlo manualmente con un botón cuando quieras
+  workflow_dispatch:
+  # Se ejecuta automáticamente si subes cambios a main
+  push:
+    branches: [ main ]
+  # Opcional: compila automáticamente todos los domingos a las 03:00 UTC si hay cambios
+  schedule:
+    - cron: '0 3 * * 0'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust (toolchain MSVC estable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Caché de dependencias Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y
+
+      - name: Compilar binarios principales de VirtualCraft
+        run: cargo build --release
+
+      - name: Compilar Guest Additions (ISO) e Instalador Setup.exe
+        shell: pwsh
+        run: .\installer\build.ps1 -SkipBuild -GuestAdditions
+
+      - name: Subir instalador e ISO como artefactos descargables
+        uses: actions/upload-artifact@v4
+        with:
+          name: VirtualCraft-Windows-Release
+          path: |
+            target/installer/VirtualCraft-Setup-*.exe
+            target/guest/windows/VirtualCraft-GuestAdditions-Windows.iso
+          retention-days: 30
